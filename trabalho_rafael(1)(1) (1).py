@@ -4,22 +4,21 @@ from tkinter import ttk, messagebox
 import mysql.connector
 import json
 
-# ─── Cores do tema ───────────────────────────────────────────────────────────
-BG_DARK      = "#1e1e2e"
-BG_PANEL     = "#282840"
-BG_EDITOR    = "#1a1a2e"
-BG_BUTTON    = "#7c3aed"
+BG_DARK = "#1e1e2e"
+BG_PANEL = "#282840"
+BG_EDITOR = "#1a1a2e"
+BG_BUTTON = "#7c3aed"
 BG_BTN_HOVER = "#6d28d9"
-BG_SUCCESS   = "#22c55e"
-BG_ERROR     = "#ef4444"
-FG_TEXT      = "#cdd6f4"
-FG_DIM       = "#6c7086"
-FG_ACCENT    = "#cba6f7"
-FG_KEYWORD   = "#f38ba8"
-FG_STRING    = "#a6e3a1"
-FG_NUMBER    = "#fab387"
-FG_OPERATOR  = "#89dceb"
-FG_TABLE_HD  = "#b4befe"
+BG_SUCCESS = "#22c55e"
+BG_ERROR = "#ef4444"
+FG_TEXT = "#cdd6f4"
+FG_DIM = "#6c7086"
+FG_ACCENT = "#cba6f7"
+FG_KEYWORD = "#f38ba8"
+FG_STRING = "#a6e3a1"
+FG_NUMBER = "#fab387"
+FG_OPERATOR = "#89dceb"
+FG_TABLE_HD = "#b4befe"
 BORDER_COLOR = "#45475a"
 SELECTION_BG = "#45475a"
 
@@ -33,12 +32,10 @@ SQL_KEYWORDS = [
     "ELSE", "END"
 ]
 
-# ─── Tokenizer e Parser ──────────────────────────────────────────────────────
 def tokenize(sql):
     pattern = r"<=|>=|<>|(?:SELECT|FROM|WHERE|INNER|JOIN|ON|AND)|=|>|<|\(|\)|,|[\w.]+"
     tokens = re.findall(pattern, sql, re.IGNORECASE)
     return [t.strip() for t in tokens]
-
 
 class SQLParser:
     def __init__(self, tokens):
@@ -113,7 +110,6 @@ class SQLParser:
 
         return nodes
 
-# ─── Grafo de execução não otimizado (Dia 23) ────────────────────────────────
 def format_condition(condition):
     parts = []
 
@@ -126,7 +122,6 @@ def format_condition(condition):
             parts.append("AND")
 
     return " ".join(parts)
-
 
 def build_execution_graph(parsed_data):
     columns_text = ", ".join(parsed_data["columns"])
@@ -153,11 +148,29 @@ def build_execution_graph(parsed_data):
 
     return "\n".join(lines)
 
-# ─── Histórico de queries ────────────────────────────────────────────────────
+def build_graph_nodes(parsed_data):
+    nodes = []
+
+    columns_text = ", ".join(parsed_data["columns"])
+    nodes.append(("PROJECAO", columns_text))
+
+    if "where" in parsed_data:
+        where_text = format_condition(parsed_data["where"])
+        nodes.append(("SELECAO", where_text))
+
+    if "join_table" in parsed_data:
+        join_text = format_condition(parsed_data["join_on"])
+        nodes.append(("JUNCAO", join_text))
+        nodes.append(("TABELA_ESQ", parsed_data["table"]))
+        nodes.append(("TABELA_DIR", parsed_data["join_table"]))
+    else:
+        nodes.append(("TABELA", parsed_data["table"]))
+
+    return nodes
+
 QUERY_HISTORY = []
 HISTORY_POS = [-1]
 
-# ─── Aplicação principal ─────────────────────────────────────────────────────
 class SQLApp(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -171,7 +184,6 @@ class SQLApp(tk.Tk):
         self._bind_events()
         self.after(100, lambda: self.sql_editor.focus_set())
 
-    # ── Estilos ──────────────────────────────────────────────────────────
     def _build_styles(self):
         style = ttk.Style(self)
         style.theme_use("clam")
@@ -179,42 +191,12 @@ class SQLApp(tk.Tk):
         style.configure(".", background=BG_DARK, foreground=FG_TEXT, borderwidth=0)
         style.configure("Dark.TFrame", background=BG_DARK)
         style.configure("Panel.TFrame", background=BG_PANEL)
-        style.configure(
-            "Title.TLabel",
-            background=BG_DARK,
-            foreground=FG_ACCENT,
-            font=("Segoe UI", 18, "bold")
-        )
-        style.configure(
-            "Subtitle.TLabel",
-            background=BG_DARK,
-            foreground=FG_DIM,
-            font=("Segoe UI", 9)
-        )
-        style.configure(
-            "Section.TLabel",
-            background=BG_PANEL,
-            foreground=FG_TABLE_HD,
-            font=("Segoe UI", 11, "bold")
-        )
-        style.configure(
-            "Status.TLabel",
-            background=BG_DARK,
-            foreground=FG_DIM,
-            font=("Segoe UI", 9)
-        )
-        style.configure(
-            "Success.TLabel",
-            background=BG_DARK,
-            foreground=BG_SUCCESS,
-            font=("Segoe UI", 9, "bold")
-        )
-        style.configure(
-            "Error.TLabel",
-            background=BG_DARK,
-            foreground=BG_ERROR,
-            font=("Segoe UI", 9, "bold")
-        )
+        style.configure("Title.TLabel", background=BG_DARK, foreground=FG_ACCENT, font=("Segoe UI", 18, "bold"))
+        style.configure("Subtitle.TLabel", background=BG_DARK, foreground=FG_DIM, font=("Segoe UI", 9))
+        style.configure("Section.TLabel", background=BG_PANEL, foreground=FG_TABLE_HD, font=("Segoe UI", 11, "bold"))
+        style.configure("Status.TLabel", background=BG_DARK, foreground=FG_DIM, font=("Segoe UI", 9))
+        style.configure("Success.TLabel", background=BG_DARK, foreground=BG_SUCCESS, font=("Segoe UI", 9, "bold"))
+        style.configure("Error.TLabel", background=BG_DARK, foreground=BG_ERROR, font=("Segoe UI", 9, "bold"))
 
         style.configure(
             "Treeview",
@@ -232,27 +214,15 @@ class SQLApp(tk.Tk):
             font=("Segoe UI", 10, "bold"),
             borderwidth=0
         )
-        style.map(
-            "Treeview",
-            background=[("selected", SELECTION_BG)],
-            foreground=[("selected", FG_TEXT)]
-        )
-        style.map(
-            "Treeview.Heading",
-            background=[("active", BG_PANEL)]
-        )
+        style.map("Treeview", background=[("selected", SELECTION_BG)], foreground=[("selected", FG_TEXT)])
+        style.map("Treeview.Heading", background=[("active", BG_PANEL)])
 
-    # ── Interface ────────────────────────────────────────────────────────
     def _build_ui(self):
         header = ttk.Frame(self, style="Dark.TFrame")
         header.pack(fill="x", padx=20, pady=(18, 0))
 
         ttk.Label(header, text="SQL Query Studio", style="Title.TLabel").pack(side="left")
-        ttk.Label(
-            header,
-            text="Parser + MySQL  |  bd_vendas",
-            style="Subtitle.TLabel"
-        ).pack(side="left", padx=(12, 0), pady=(6, 0))
+        ttk.Label(header, text="Parser + MySQL  |  bd_vendas", style="Subtitle.TLabel").pack(side="left", padx=(12, 0), pady=(6, 0))
 
         editor_frame = ttk.Frame(self, style="Dark.TFrame")
         editor_frame.pack(fill="x", padx=20, pady=(14, 0))
@@ -422,7 +392,6 @@ class SQLApp(tk.Tk):
         )
         self.empty_label.place(relx=0.5, rely=0.5, anchor="center")
 
-    # ── Bindings ─────────────────────────────────────────────────────────
     def _bind_events(self):
         self.sql_editor.bind("<Control-Return>", lambda e: (self._execute(), "break"))
         self.sql_editor.bind("<KeyRelease>", self._on_key_release)
@@ -441,7 +410,6 @@ class SQLApp(tk.Tk):
             btn.bind("<Enter>", lambda e, b=btn, h=hover: b.configure(bg=h))
             btn.bind("<Leave>", lambda e, b=btn, n=bg_normal: b.configure(bg=n))
 
-    # ── Placeholder ──────────────────────────────────────────────────────
     def _on_focus_in(self, event):
         if self._placeholder_visible:
             self.sql_editor.delete("1.0", "end")
@@ -453,7 +421,6 @@ class SQLApp(tk.Tk):
             self.sql_editor.insert("1.0", "SELECT * FROM tabela WHERE ...")
             self.sql_editor.tag_add("placeholder", "1.0", "end")
 
-    # ── Syntax highlight ─────────────────────────────────────────────────
     def _on_key_release(self, event):
         if self._placeholder_visible:
             return
@@ -502,10 +469,9 @@ class SQLApp(tk.Tk):
         self.line_numbers.insert("1.0", lines)
         self.line_numbers.config(state="disabled")
 
-    # ── Histórico ────────────────────────────────────────────────────────
     def _history_prev(self, event):
         if not QUERY_HISTORY:
-            return
+            return "break"
         if HISTORY_POS[0] < len(QUERY_HISTORY) - 1:
             HISTORY_POS[0] += 1
         self.sql_editor.delete("1.0", "end")
@@ -525,7 +491,6 @@ class SQLApp(tk.Tk):
             self.sql_editor.delete("1.0", "end")
         return "break"
 
-    # ── Limpar ───────────────────────────────────────────────────────────
     def _clear(self):
         self.sql_editor.delete("1.0", "end")
         self._placeholder_visible = False
@@ -541,7 +506,6 @@ class SQLApp(tk.Tk):
         self._update_line_numbers()
         self.sql_editor.focus_set()
 
-    # ── Executar query ───────────────────────────────────────────────────
     def _execute(self):
         query = self.sql_editor.get("1.0", "end").strip()
 
@@ -607,13 +571,11 @@ class SQLApp(tk.Tk):
             self.row_count_var.set("")
             self.empty_label.config(text=f"Erro ao executar query.\n{err}")
             self.empty_label.place(relx=0.5, rely=0.5, anchor="center")
-
         finally:
             if "db" in locals() and db.is_connected():
                 cursor.close()
                 db.close()
 
-    # ── Mostrar árvore do parser ─────────────────────────────────────────
     def _show_parse_tree(self):
         query = self.sql_editor.get("1.0", "end").strip()
 
@@ -640,13 +602,7 @@ class SQLApp(tk.Tk):
         token_frame = tk.Frame(win, bg=BG_PANEL, highlightthickness=0)
         token_frame.pack(fill="x", padx=20, pady=(10, 0))
 
-        tk.Label(
-            token_frame,
-            text="Tokens",
-            bg=BG_PANEL,
-            fg=FG_TABLE_HD,
-            font=("Segoe UI", 10, "bold")
-        ).pack(anchor="w", padx=10, pady=(8, 4))
+        tk.Label(token_frame, text="Tokens", bg=BG_PANEL, fg=FG_TABLE_HD, font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=10, pady=(8, 4))
 
         token_canvas = tk.Frame(token_frame, bg=BG_PANEL)
         token_canvas.pack(fill="x", padx=10, pady=(0, 10))
@@ -657,15 +613,7 @@ class SQLApp(tk.Tk):
             is_kw = t.upper() in SQL_KEYWORDS
             bg = FG_KEYWORD if is_kw else BORDER_COLOR
             fg = "white" if is_kw else FG_TEXT
-            lbl = tk.Label(
-                token_canvas,
-                text=t,
-                bg=bg,
-                fg=fg,
-                font=("Cascadia Code", 9),
-                padx=6,
-                pady=2
-            )
+            lbl = tk.Label(token_canvas, text=t, bg=bg, fg=fg, font=("Cascadia Code", 9), padx=6, pady=2)
             lbl.grid(row=row, column=col, padx=2, pady=2)
             col += 1
             if col > 8:
@@ -675,13 +623,7 @@ class SQLApp(tk.Tk):
         json_frame = tk.Frame(win, bg=BG_PANEL, highlightthickness=0)
         json_frame.pack(fill="both", expand=True, padx=20, pady=(10, 18))
 
-        tk.Label(
-            json_frame,
-            text="Estrutura Parseada",
-            bg=BG_PANEL,
-            fg=FG_TABLE_HD,
-            font=("Segoe UI", 10, "bold")
-        ).pack(anchor="w", padx=10, pady=(8, 4))
+        tk.Label(json_frame, text="Estrutura Parseada", bg=BG_PANEL, fg=FG_TABLE_HD, font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=10, pady=(8, 4))
 
         json_text = tk.Text(
             json_frame,
@@ -698,7 +640,6 @@ class SQLApp(tk.Tk):
         json_text.insert("1.0", json.dumps(parsed, indent=2, ensure_ascii=False))
         json_text.config(state="disabled")
 
-    # ── Mostrar grafo de execução ────────────────────────────────────────
     def _show_execution_graph(self):
         query = self.sql_editor.get("1.0", "end").strip()
 
@@ -709,14 +650,15 @@ class SQLApp(tk.Tk):
             tokens = tokenize(query)
             parser = SQLParser(tokens)
             parsed = parser.parse()
-            graph = build_execution_graph(parsed)
+            graph_text = build_execution_graph(parsed)
+            graph_nodes = build_graph_nodes(parsed)
         except Exception as e:
             messagebox.showerror("Erro no Grafo", str(e))
             return
 
         win = tk.Toplevel(self)
         win.title("Grafo de Execução Não Otimizado")
-        win.geometry("700x500")
+        win.geometry("900x650")
         win.configure(bg=BG_DARK)
         win.transient(self)
 
@@ -726,27 +668,159 @@ class SQLApp(tk.Tk):
             style="Title.TLabel"
         ).pack(padx=20, pady=(16, 8))
 
-        frame = tk.Frame(win, bg=BG_PANEL, highlightthickness=0)
-        frame.pack(fill="both", expand=True, padx=20, pady=(0, 20))
+        main_frame = tk.Frame(win, bg=BG_DARK)
+        main_frame.pack(fill="both", expand=True, padx=20, pady=(0, 20))
+
+        canvas_frame = tk.Frame(main_frame, bg=BG_PANEL, highlightthickness=0)
+        canvas_frame.pack(fill="both", expand=True)
+
+        canvas = tk.Canvas(
+            canvas_frame,
+            bg=BG_EDITOR,
+            highlightthickness=0,
+            bd=0
+        )
+        canvas.pack(fill="both", expand=True, padx=1, pady=1)
+
+        def draw_box(cx, cy, w, h, title, content, fill_color):
+            x1 = cx - w // 2
+            y1 = cy - h // 2
+            x2 = cx + w // 2
+            y2 = cy + h // 2
+
+            canvas.create_rectangle(
+                x1, y1, x2, y2,
+                fill=fill_color,
+                outline=FG_ACCENT,
+                width=2
+            )
+
+            canvas.create_text(
+                cx,
+                cy - 18,
+                text=title,
+                fill="white",
+                font=("Segoe UI", 11, "bold")
+            )
+
+            canvas.create_text(
+                cx,
+                cy + 10,
+                text=content,
+                fill=FG_TEXT,
+                font=("Cascadia Code", 10),
+                width=w - 20,
+                justify="center"
+            )
+
+            return (x1, y1, x2, y2)
+
+        def draw_arrow(x1, y1, x2, y2):
+            canvas.create_line(
+                x1, y1, x2, y2,
+                fill=FG_OPERATOR,
+                width=2,
+                arrow=tk.LAST
+            )
+
+        def render_graph():
+            canvas.delete("all")
+
+            has_join = "join_table" in parsed
+            has_where = "where" in parsed
+
+            width = canvas.winfo_width()
+            if width < 100:
+                width = 900
+
+            center_x = width // 2
+
+            box_w = 260
+            box_h = 80
+
+            colors = {
+                "PROJECAO": "#7c3aed",
+                "SELECAO": "#2563eb",
+                "JUNCAO": "#ea580c",
+                "TABELA": "#059669",
+                "TABELA_ESQ": "#059669",
+                "TABELA_DIR": "#059669"
+            }
+
+            if has_join:
+                y_proj = 80
+                y_sel = 190 if has_where else None
+                y_join = 300 if has_where else 190
+                y_tables = 470
+
+                proj_box = draw_box(center_x, y_proj, box_w, box_h, "PROJECAO", ", ".join(parsed["columns"]), colors["PROJECAO"])
+
+                if has_where:
+                    sel_box = draw_box(center_x, y_sel, box_w, box_h, "SELECAO", format_condition(parsed["where"]), colors["SELECAO"])
+                    join_box = draw_box(center_x, y_join, box_w, box_h, "JUNCAO", format_condition(parsed["join_on"]), colors["JUNCAO"])
+
+                    draw_arrow(center_x, proj_box[3], center_x, sel_box[1])
+                    draw_arrow(center_x, sel_box[3], center_x, join_box[1])
+                else:
+                    join_box = draw_box(center_x, y_join, box_w, box_h, "JUNCAO", format_condition(parsed["join_on"]), colors["JUNCAO"])
+                    draw_arrow(center_x, proj_box[3], center_x, join_box[1])
+
+                left_x = center_x - 180
+                right_x = center_x + 180
+
+                left_box = draw_box(left_x, y_tables, box_w, box_h, "TABELA", parsed["table"], colors["TABELA_ESQ"])
+                right_box = draw_box(right_x, y_tables, box_w, box_h, "TABELA", parsed["join_table"], colors["TABELA_DIR"])
+
+                draw_arrow(left_x, left_box[1], center_x - 40, join_box[3])
+                draw_arrow(right_x, right_box[1], center_x + 40, join_box[3])
+
+            else:
+                y_proj = 100
+                y_sel = 240 if has_where else None
+                y_table = 390 if has_where else 240
+
+                proj_box = draw_box(center_x, y_proj, box_w, box_h, "PROJECAO", ", ".join(parsed["columns"]), colors["PROJECAO"])
+
+                if has_where:
+                    sel_box = draw_box(center_x, y_sel, box_w, box_h, "SELECAO", format_condition(parsed["where"]), colors["SELECAO"])
+                    table_box = draw_box(center_x, y_table, box_w, box_h, "TABELA", parsed["table"], colors["TABELA"])
+
+                    draw_arrow(center_x, proj_box[3], center_x, sel_box[1])
+                    draw_arrow(center_x, sel_box[3], center_x, table_box[1])
+                else:
+                    table_box = draw_box(center_x, y_table, box_w, box_h, "TABELA", parsed["table"], colors["TABELA"])
+                    draw_arrow(center_x, proj_box[3], center_x, table_box[1])
+
+        canvas.bind("<Configure>", lambda e: render_graph())
+        render_graph()
+
+        bottom_frame = tk.Frame(win, bg=BG_DARK)
+        bottom_frame.pack(fill="x", padx=20, pady=(0, 20))
+
+        tk.Label(
+            bottom_frame,
+            text="Representação textual:",
+            bg=BG_DARK,
+            fg=FG_TABLE_HD,
+            font=("Segoe UI", 10, "bold")
+        ).pack(anchor="w", pady=(0, 6))
 
         text = tk.Text(
-            frame,
+            bottom_frame,
+            height=8,
             bg=BG_EDITOR,
             fg=FG_TEXT,
-            font=("Cascadia Code", 13),
+            font=("Cascadia Code", 11),
             relief="flat",
-            padx=16,
-            pady=16,
+            padx=12,
+            pady=12,
             wrap="none",
             highlightthickness=0
         )
-        text.pack(fill="both", expand=True, padx=1, pady=1)
-
-        text.insert("1.0", graph)
+        text.pack(fill="x")
+        text.insert("1.0", graph_text)
         text.config(state="disabled")
 
-
-# ─── Main ────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     app = SQLApp()
     app.mainloop()
